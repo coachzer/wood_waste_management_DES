@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Run the tests before a push. Enable once per clone: git config core.hooksPath .githooks
+# Uses the main checkout's .venv, so it also works from a worktree.
+pushing=
+while read -r _ sha _; do
+  [[ $sha =~ ^0+$ ]] || pushing=1
+done
+[ -n "$pushing" ] || exit 0
+
+python="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/.venv/bin/python"
+if [ ! -x "$python" ]; then
+  echo "pre-push: no .venv in the main checkout, so the tests can't run" >&2
+  exit 1
+fi
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+exec "$python" -m pytest -q < /dev/null
