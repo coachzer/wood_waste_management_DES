@@ -19,7 +19,7 @@ Outputs: `outputs/baseline/{scenario}/{policy}__{strategy}/`. Seeds are CRN: rep
 
 ## Conventions
 
-- Commits: `type(scope): Imperative subject` (<72 chars; feat/fix/docs/test/refactor/chore), body says why. Changes that can shift results need an `Affects: <what>` trailer. Enforced by `.githooks/commit-msg` (`git config core.hooksPath .githooks`).
+- Commits: `type(scope): Imperative subject` (<72 chars; feat/fix/docs/test/refactor/chore), body says why. Changes that can shift results need an `Affects: <what>` trailer. Enforced by `.githooks/commit-msg`; `.githooks/pre-push` runs the tests (`git config core.hooksPath .githooks`).
 - New waste types or products: `docs/adding-waste-types.md`.
 
 ## Done means
