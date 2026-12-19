@@ -1,13 +1,29 @@
 from config.base_config import get_scenario_config, list_available_scenarios
-from config.constants import BASELINE_OUTPUT_ROOT, DEFAULT_BASE_SEED, SCENARIO_COMPARISON_PLOTS_DIR
+from config.constants import (
+    BASELINE_OUTPUT_ROOT,
+    DEFAULT_BASE_SEED,
+    DEFAULT_RAW_REPLICATIONS,
+    SCENARIO_COMPARISON_PLOTS_DIR,
+    SIMULATION_DURATION,
+)
 from core.simulation_manager import SimulationManager
 from models.enums import InventoryPolicy, StockStrategy
 from visualization.mfa_visualization import create_material_flow_analysis
 from visualization.scenario_comparison import create_scenario_comparison
 from analysis.baseline_aggregate import extract_kpis, summary_rows
-from persistence.serialization import build_raw_payload, jsonify
+from analysis._kpi_shared import flatten_namespaces
+from analysis.run_table import write_run_table
+from persistence.manifest import collect_provenance, write_manifest
+from persistence.serialization import write_raw_run
 from analysis.paired_comparison import write_paired_comparison_report
-from analysis.layout import SUMMARY_FILENAME, combo_label, raw_filename, run_filename
+from analysis.layout import (
+    MANIFEST_FILENAME,
+    RAW_GLOB,
+    RUNS_FILENAME,
+    SUMMARY_FILENAME,
+    combo_label,
+    raw_filename,
+)
 from analysis.pareto import write_pareto_report
 from analysis.stochastic_dominance import write_dominance_report
 from visualization.pareto_visualization import write_pareto_plot
@@ -22,7 +38,6 @@ from concurrent.futures import ProcessPoolExecutor
 import traceback
 import argparse
 import time
-import json
 import random
 import numpy as np
 from pathlib import Path
@@ -93,12 +108,12 @@ def _run_baseline_replication_task(
     stock_strategy: StockStrategy,
     seed: int,
     replication_index: int,
-    combo_dir: Path,
+    raw_path: Path | None,
 ) -> dict:
-    """Run one baseline replication and persist its artifacts.
+    """Run one baseline replication and, when ``raw_path`` is set, save its history there.
 
-    Module-level so it pickles under the Windows spawn start method. Artifact
-    writes happen here inside the worker, so bulky monitor_data never crosses
+    Module-level so it pickles under the Windows spawn start method. The raw
+    write happens here inside the worker, so bulky monitor_data never crosses
     the process boundary; only the small KPI dict returns to the parent.
     """
     simulation_result = run_single_simulation(
@@ -110,30 +125,17 @@ def _run_baseline_replication_task(
         raise_on_violation=False,
     )
     kpis = extract_kpis(simulation_result["monitor_data"])
-    run_identity = {
-        key: simulation_result[key]
-        for key in ("base_scenario", "scenario_name", "inventory_policy", "stock_strategy", "seed")
+    if raw_path is not None:
+        write_raw_run(raw_path, simulation_result["monitor_data"])
+
+    return {
+        "scenario": scenario_name,
+        "inventory_policy": inventory_policy.value,
+        "stock_strategy": stock_strategy.value,
+        "replication_index": replication_index,
+        "seed": seed,
+        "kpis": kpis,
     }
-
-    run_path = combo_dir / run_filename(replication_index)
-    try:
-        with open(run_path, "w", encoding="utf-8") as f:
-            json.dump({**run_identity, "kpis": kpis}, f, separators=(",", ":"))
-    except Exception as e:
-        print(f"Warning: failed to write {run_path}: {e}")
-
-    raw_path = combo_dir / raw_filename(replication_index)
-    try:
-        with open(raw_path, "w", encoding="utf-8") as f:
-            json.dump(
-                jsonify(build_raw_payload(simulation_result["monitor_data"])),
-                f,
-                separators=(",", ":"),
-            )
-    except Exception as e:
-        print(f"Warning: failed to write {raw_path}: {e}")
-
-    return {**run_identity, "replication_index": replication_index, "kpis": kpis}
 
 
 def run_monte_carlo_baseline(
@@ -141,6 +143,7 @@ def run_monte_carlo_baseline(
     scenario_filter: str | None = None,
     out_root: Path | None = None,
     workers: int = 1,
+    raw_replications: int = DEFAULT_RAW_REPLICATIONS,
 ) -> list[dict]:
     """
     Run baseline Monte Carlo: ``replications`` seeds per InventoryPolicy x StockStrategy.
@@ -153,6 +156,11 @@ def run_monte_carlo_baseline(
     ``outputs/baseline``), letting a caller isolate a run into its own directory
     so two invocations can be diffed without clobbering a working ``outputs/``
     dataset.
+
+    Each combo keeps raw histories for its first ``raw_replications``
+    replications; any other replication can be rerun from its seed. A failed
+    write of run data stops the batch. ``manifest.json`` goes last, so a scenario
+    directory without one holds an unfinished run.
     """
 
     start_time = time.time()
@@ -170,6 +178,7 @@ def run_monte_carlo_baseline(
     base_seed = DEFAULT_BASE_SEED
     out_root = Path(BASELINE_OUTPUT_ROOT) if out_root is None else Path(out_root)
     out_root.mkdir(parents=True, exist_ok=True)
+    provenance = collect_provenance()
 
     for scenario_name in scenarios:
         print(f"\n{'='*60}")
@@ -178,6 +187,11 @@ def run_monte_carlo_baseline(
 
         scenario_dir = out_root / scenario_name
         scenario_dir.mkdir(parents=True, exist_ok=True)
+        # Leftovers of an earlier batch would not match this run's manifest.
+        manifest_path = scenario_dir / MANIFEST_FILENAME
+        manifest_path.unlink(missing_ok=True)
+        for stale_raw in scenario_dir.glob(RAW_GLOB):
+            stale_raw.unlink()
 
         replication_tasks: list[tuple] = []
         for policy in inventory_policies:
@@ -192,7 +206,9 @@ def run_monte_carlo_baseline(
                             strategy,
                             base_seed + replication_index,
                             replication_index,
-                            combo_dir,
+                            combo_dir / raw_filename(replication_index)
+                            if replication_index < raw_replications
+                            else None,
                         )
                     )
 
@@ -212,6 +228,21 @@ def run_monte_carlo_baseline(
                 # preserving the sequential abort-the-batch semantics.
                 replication_records = [future.result() for future in futures]
 
+        write_run_table(
+            scenario_dir / RUNS_FILENAME,
+            [
+                {**record, "kpis": flatten_namespaces(record["kpis"])}
+                for record in sorted(
+                    replication_records,
+                    key=lambda record: (
+                        record["inventory_policy"],
+                        record["stock_strategy"],
+                        record["replication_index"],
+                    ),
+                )
+            ],
+        )
+
         for policy in inventory_policies:
             for strategy in stock_strategies:
                 print(f"\n-- {policy.value} x {strategy.value} --")
@@ -230,12 +261,22 @@ def run_monte_carlo_baseline(
                     f"Completed {replications} reps for {policy.value} x {strategy.value}"
                 )
                 summary_csv = combo_dir / SUMMARY_FILENAME
-                try:
-                    summary_csv.write_text("\n".join(summary_rows(combo_kpis)), encoding="utf-8")
-                except Exception as e:
-                    print(
-                        f"Warning: failed to write summary CSV for {combo_label(policy.value, strategy.value)}: {e}"
-                    )
+                summary_csv.write_text("\n".join(summary_rows(combo_kpis)), encoding="utf-8")
+
+        write_manifest(
+            manifest_path,
+            provenance,
+            get_scenario_config(scenario_name),
+            {
+                "replications": replications,
+                "raw_replications": min(raw_replications, replications),
+                "base_seed": base_seed,
+                "simulation_days": SIMULATION_DURATION,
+                "inventory_policies": [policy.value for policy in inventory_policies],
+                "stock_strategies": [strategy.value for strategy in stock_strategies],
+                "workers": workers,
+            },
+        )
 
         # Paired (CRN) comparison across this scenario's combos by per-replication
         # differences, which summary.csv's marginal CIs cannot capture.
@@ -388,6 +429,13 @@ if __name__ == "__main__":
         help="Worker processes for baseline replications (default 1 = sequential). "
         "Artifacts are byte-identical at any worker count; only wall-clock changes.",
     )
+    parser.add_argument(
+        "--raw-replications",
+        type=int,
+        default=DEFAULT_RAW_REPLICATIONS,
+        help="Save raw histories for the first N replications per combo "
+        f"(default {DEFAULT_RAW_REPLICATIONS}). Set it to --replications to save all.",
+    )
     args = parser.parse_args()
 
     if args.mode == "baseline":
@@ -396,6 +444,7 @@ if __name__ == "__main__":
             scenario_filter=args.scenario,
             out_root=args.out_root,
             workers=args.workers,
+            raw_replications=args.raw_replications,
         )
     else:
         main()

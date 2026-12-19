@@ -9,7 +9,7 @@ SimPy DES of wood waste management in Slovenia: generators in 12 regions produce
 .venv/bin/python -m analysis.paired_comparison outputs/baseline/Baseline
 ```
 
-Outputs: `outputs/baseline/{scenario}/{policy}__{strategy}/`. Seeds are CRN: replication `i` uses `base_seed + i` for every combo; `paired_comparison` exploits the pairing.
+Outputs: `outputs/baseline/{scenario}/`: `runs.csv`, `manifest.json`, reports, and `{policy}__{strategy}/` with `summary.csv` and raw histories (ADR 0044). Seeds are CRN: replication `i` uses `base_seed + i` for every combo; `paired_comparison` exploits the pairing.
 
 ## Traps
 

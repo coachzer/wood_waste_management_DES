@@ -10,11 +10,14 @@ plain ``Enum`` (no ``str`` mixin).
 ``.value`` wherever it appears -- as a dict key, a dict value, or inside a
 list/tuple -- yielding a structure ``json.dump`` accepts. ``build_raw_payload``
 selects every block ``extract_kpis`` consumes in process, so they can be
-persisted as an additive ``raw_NNN.json`` sidecar.
+persisted as an additive ``raw_NNN.json.gz`` sidecar.
 """
 from __future__ import annotations
 
+import gzip
+import json
 from enum import Enum
+from pathlib import Path
 from typing import Any, Dict
 
 from instrumentation.history_store import HISTORY_KEYS
@@ -54,3 +57,13 @@ def build_raw_payload(monitor_data: Dict[str, Any]) -> Dict[str, Any]:
     keys/values; pass it through ``jsonify`` before ``json.dump``.
     """
     return {key: monitor_data[key] for key in RAW_PAYLOAD_KEYS}
+
+
+def write_raw_run(path: Path, monitor_data: Dict[str, Any]) -> None:
+    """Write the raw payload as gzipped JSON, with no timestamp or name so equal runs give equal bytes."""
+    payload = json.dumps(jsonify(build_raw_payload(monitor_data)), separators=(",", ":"))
+    path.write_bytes(gzip.compress(payload.encode("utf-8"), compresslevel=6, mtime=0))
+
+
+def read_raw_run(path: Path) -> Dict[str, Any]:
+    return json.loads(gzip.decompress(path.read_bytes()))

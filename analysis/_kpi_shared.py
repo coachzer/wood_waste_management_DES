@@ -8,10 +8,9 @@ The clean-monitoring refactor killed that cycle, so the modules now run via
 ``python -m analysis.<module>`` and import this leaf instead of copying it.
 
 This module is a leaf: it imports only the standard library, scipy and the
-``analysis.layout`` leaf, so importing it can never reintroduce a project-internal cycle.
+``analysis.layout`` and ``analysis.run_table`` leaves, so importing it can never reintroduce a project-internal cycle.
 """
 
-import json
 import math
 from enum import StrEnum
 from pathlib import Path
@@ -19,7 +18,8 @@ from typing import Dict, List
 
 from scipy import stats
 
-from .layout import RUN_GLOB, combo_label
+from .layout import RUNS_FILENAME, combo_label
+from .run_table import read_run_table
 
 
 def t_ci_margin(n: int, stdev: float, alpha: float) -> float:
@@ -69,7 +69,7 @@ _GENERIC_NAMESPACES = (
 )
 
 
-def _flatten_namespaces(kpis: dict) -> dict:
+def flatten_namespaces(kpis: dict) -> dict:
     """Lift each nested generic namespace sub-dict to top-level
     ``{namespace}.{key}`` keys so downstream functions work on flat keys.
 
@@ -93,16 +93,16 @@ def load_combo_kpis(scenario_dir: Path) -> Dict[str, Dict[int, dict]]:
     """Load per-run KPIs grouped by combo label, keyed by seed.
 
     Returns ``{combo_label: {seed: kpis_dict}}`` where ``combo_label`` is
-    ``"{inventory_policy}__{stock_strategy}"`` read from each run file (not the
-    directory name, so the grouping survives directory renames). The nested
-    generic namespaces are flattened to ``{namespace}.{key}`` metrics on load.
+    ``"{inventory_policy}__{stock_strategy}"``. Generic-namespace metrics carry
+    flat ``{namespace}.{key}`` names. A scenario without ``runs.csv`` has no runs.
     """
     combos: Dict[str, Dict[int, dict]] = {}
-    for run_path in sorted(scenario_dir.glob(RUN_GLOB)):
-        with open(run_path, "r", encoding="utf-8") as f:
-            run = json.load(f)
-        label = combo_label(run['inventory_policy'], run['stock_strategy'])
-        combos.setdefault(label, {})[run["seed"]] = _flatten_namespaces(run["kpis"])
+    run_table = scenario_dir / RUNS_FILENAME
+    if not run_table.exists():
+        return combos
+    for run in read_run_table(run_table):
+        label = combo_label(run["inventory_policy"], run["stock_strategy"])
+        combos.setdefault(label, {})[run["seed"]] = run["kpis"]
     return combos
 
 

@@ -5,27 +5,30 @@ test modules. They are factories (fixtures returning callables) so the tests
 keep their inline call-with-arguments style unchanged.
 """
 
-import json
-
 import pytest
 
-from analysis.layout import combo_label
+from analysis._kpi_shared import flatten_namespaces
+from analysis.layout import RUNS_FILENAME
+from analysis.run_table import read_run_table, write_run_table
 
 
 @pytest.fixture
 def write_run():
-    """Persist one ``run_*.json`` the way the baseline run does, under its combo dir."""
+    """Add one replication to the scenario's ``runs.csv``."""
 
     def _write_run(scenario_dir, inventory_policy, stock_strategy, seed, kpis):
-        combo_dir = scenario_dir / combo_label(inventory_policy, stock_strategy)
-        combo_dir.mkdir(parents=True, exist_ok=True)
-        run = {
+        scenario_dir.mkdir(parents=True, exist_ok=True)
+        path = scenario_dir / RUNS_FILENAME
+        records = read_run_table(path) if path.exists() else []
+        records.append({
+            "scenario": scenario_dir.name,
             "inventory_policy": inventory_policy,
             "stock_strategy": stock_strategy,
+            "replication_index": seed,
             "seed": seed,
-            "kpis": kpis,
-        }
-        (combo_dir / f"run_{seed:03d}.json").write_text(json.dumps(run), encoding="utf-8")
+            "kpis": flatten_namespaces(kpis),
+        })
+        write_run_table(path, records)
 
     return _write_run
 

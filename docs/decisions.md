@@ -119,6 +119,9 @@ Within one `TreatmentOperator.trigger_collection` call, each drain from another 
 ## 0043 Treatment converts waste mass, not loose volume, into panels
 The catalogue efficiency is a mass efficiency, so panel m3 per waste m3 is `mass efficiency x waste density / panel density` (`models.transformations.volumetric_yield`). Waste density comes from `WASTE_DENSITIES`, the table that turns calibrated tonnes into m3, and panel density is the midpoint of each product's range in `models/products.py`, so a tonne generated is a tonne converted. Resin and additive mass is not counted. `treatment_conversion` is `(1.0, 0.03)` in every scenario. Transformation prioritization still scores the mass efficiency, so a dense input is not favoured for its density.
 
+## 0044 Baseline runs keep all KPIs and a few raw histories
+Each scenario directory holds `runs.csv` (one row of KPIs per replication), `manifest.json` (commit, input hashes, seeds, settings) and `raw_NNN.json.gz` for the first `DEFAULT_RAW_REPLICATIONS` replications of each combo. Raw histories took 55 GB for 4,200 runs and nothing read them back, while a seeded run can be repeated from its manifest. A failed write of run data stops the batch, and the manifest goes last, so a directory without one holds an unfinished run. Derived reports and figures still only warn, because they can be rebuilt from `runs.csv` and `summary.csv`.
+
 ## Dropped numbers
 
 - 0001 Run artifact directories: never implemented. No code writes `outputs/runs/`.

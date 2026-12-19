@@ -1,6 +1,6 @@
 """Tests for the raw-monitor JSON encoder (persistence/serialization.py).
 
-Locks in the property that makes the raw_NNN.json sidecar possible: Enum
+Locks in the property that makes the raw_NNN.json.gz sidecar possible: Enum
 members are rewritten to their ``.value`` wherever they appear, INCLUDING as
 dict keys -- the case plain ``json.dump(default=str)`` cannot handle.
 """

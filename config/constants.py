@@ -72,6 +72,7 @@ AVOIDED_EMISSIONS_PER_M3_BY_PRODUCT = {
 # Shared base seed: grid mode uses it directly; Monte Carlo replication i uses
 # base + i (CRN), so a grid run reproduces MC replication 0 of the same combo.
 DEFAULT_BASE_SEED = 123456
+DEFAULT_RAW_REPLICATIONS = 5
 
 SIMULATION_DURATION = 365  # days in simulation (one full year)
 EXPANSION_SIZE_M3 = 500  # 500m³ expansion size

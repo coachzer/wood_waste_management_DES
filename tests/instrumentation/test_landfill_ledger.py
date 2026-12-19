@@ -68,7 +68,7 @@ def test_record_landfill_snapshots_the_composition():
 def test_landfill_readers_agree_on_the_serialized_copy():
     """The module-level readers give the same totals on the JSON round-tripped
     ledger as the live store does, so a post-hoc ``extract_kpis`` over
-    ``raw_NNN.json`` cannot drift from the in-process value.
+    ``raw_NNN.json.gz`` cannot drift from the in-process value.
 
     Mutation check (red): make ``total_landfilled_volume`` read ``"costs"``
     -> the per-entity totals become the costs (10.0, 1.0).

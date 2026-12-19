@@ -1,14 +1,17 @@
 """Where baseline runs live on disk.
 
-``{out_root}/{scenario}/{policy}__{strategy}/`` holds ``run_NNN.json``,
-``raw_NNN.json`` and ``summary.csv`` for one inventory-policy x stock-strategy combo.
+``{out_root}/{scenario}/`` holds ``runs.csv`` (one row per replication) and
+``manifest.json``. Its ``{policy}__{strategy}/`` subdirectories hold ``summary.csv`` and
+``raw_NNN.json.gz`` for one inventory-policy x stock-strategy combo.
 """
 from pathlib import Path
 from typing import Iterable, Tuple
 
 COMBO_SEPARATOR = "__"
 SUMMARY_FILENAME = "summary.csv"
-RUN_GLOB = "*/run_*.json"
+RUNS_FILENAME = "runs.csv"
+MANIFEST_FILENAME = "manifest.json"
+RAW_GLOB = "*/raw_*.json.gz"
 
 
 def combo_label(inventory_policy: str, stock_strategy: str) -> str:
@@ -27,12 +30,8 @@ def split_combo_label(label: str) -> Tuple[str, str]:
     return parts[0], parts[1]
 
 
-def run_filename(replication_index: int) -> str:
-    return f"run_{replication_index:03d}.json"
-
-
 def raw_filename(replication_index: int) -> str:
-    return f"raw_{replication_index:03d}.json"
+    return f"raw_{replication_index:03d}.json.gz"
 
 
 def iter_combo_summaries(path: Path, root: bool) -> Iterable[Tuple[str, Path]]:

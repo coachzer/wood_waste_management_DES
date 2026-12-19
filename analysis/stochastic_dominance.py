@@ -6,7 +6,7 @@ and second-order (SSD) are defined in the **Stochastic Dominance** glossary term
 (GLOSSARY.md); the report names the strongest order that holds and carries the
 per-KPI *sense* as a separate annotation (the dominance math is sense-free, so
 KPIs without a documented sense still get a factual direction with a blank
-sense). It reads the same CRN-paired ``run_*.json`` set as
+sense). It reads the same CRN-paired ``runs.csv`` as
 ``paired_comparison.py`` and complements its mean-difference claim -- FSD/SSD are
 properties of the marginal distributions, which seed pairing does not change.
 
@@ -272,7 +272,7 @@ if __name__ == "__main__":
         "scenario_dir",
         nargs="?",
         default=BASELINE_SCENARIO_DEFAULT,
-        help=f"Directory holding {{combo}}/run_*.json files (default: {BASELINE_SCENARIO_DEFAULT})",
+        help=f"Directory holding runs.csv (default: {BASELINE_SCENARIO_DEFAULT})",
     )
     args = parser.parse_args()
 

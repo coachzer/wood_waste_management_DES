@@ -7,7 +7,7 @@ faces identical draws -- Common Random Numbers (CRN; see CLAUDE.md "Seeding").
 pairing. This module reports the paired version: per-replication KPI
 **differences** paired by seed, a paired-t CI on the mean difference, and a
 Holm-Bonferroni correction across each metric's family of pairwise comparisons.
-It consumes the persisted ``run_*.json`` files, so it runs post-hoc without
+It consumes the persisted ``runs.csv``, so it runs post-hoc without
 re-simulating.
 """
 
@@ -205,7 +205,7 @@ if __name__ == "__main__":
         "scenario_dir",
         nargs="?",
         default=BASELINE_SCENARIO_DEFAULT,
-        help=f"Directory holding {{combo}}/run_*.json files (default: {BASELINE_SCENARIO_DEFAULT})",
+        help=f"Directory holding runs.csv (default: {BASELINE_SCENARIO_DEFAULT})",
     )
     parser.add_argument("--alpha", type=float, default=0.05, help="Family-wise significance level")
     args = parser.parse_args()

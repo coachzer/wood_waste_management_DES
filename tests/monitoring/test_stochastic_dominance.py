@@ -3,7 +3,7 @@
 Exercises the pure dominance core (``first_order_dominance`` /
 ``second_order_dominance`` / ``dominance_relation``) on hand-built distributions
 with a known relation, then the dataset path (``build_dominance_report`` /
-``write_dominance_report``) against tmp ``run_*.json`` files. No simulation run --
+``write_dominance_report``) against tmp ``runs.csv`` files. No simulation run --
 mirrors the synthetic-fixture style of ``test_pareto.py`` / ``test_bullwhip.py``.
 
 The dominance math is on the *raw* values as a "stochastically larger" relation

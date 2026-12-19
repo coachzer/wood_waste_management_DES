@@ -529,7 +529,7 @@ stochastically larger. Whether _larger_ is _better_ is the
 per-KPI **sense** (service: larger better; emissions, landfill,
 cost: larger worse), carried as a separate annotation. It
 complements the CRN-paired mean-difference test. It reads the
-same `run_*.json` set but uses the marginal distributions, which
+same `runs.csv` but uses the marginal distributions, which
 seed pairing does not change.
 _Avoid_: significance test (dominance is not a p-value claim),
 "better distribution" (state the order and the sense separately)

@@ -1,7 +1,7 @@
 """Cross-process reproducibility guard.
 
 Locks in the property described in CLAUDE.md and HANDOFF.md: a given seed must
-yield byte-identical run JSONs across SEPARATE process invocations. The hazard is
+yield byte-identical results across SEPARATE process invocations. The hazard is
 unsorted iteration over a ``set`` of ``WasteType``/``OutputType`` members on an
 ordered-work path -- enum members hash by ``id()`` (which ``PYTHONHASHSEED`` does
 not control), so set iteration order follows per-process memory layout and
@@ -12,12 +12,13 @@ catch the bug, because within one process the memory order is stable. The test i
 marked ``slow`` (two full baseline invocations) and is opt-in via ``--run-slow``;
 see ``tests/conftest.py``.
 """
-import json
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from analysis.run_table import read_run_table
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -50,6 +51,10 @@ def _run_baseline(out_root: Path, workers: int = 1, replications: int = 1) -> No
     )
 
 
+def _run_data(out_root: Path) -> list[Path]:
+    return sorted([*out_root.rglob("runs.csv"), *out_root.rglob("raw_*.json.gz")])
+
+
 @pytest.mark.slow
 def test_baseline_runs_are_byte_identical_across_processes(tmp_path):
     """Two separate-process baseline runs at the same seed must match byte-for-byte."""
@@ -59,13 +64,13 @@ def test_baseline_runs_are_byte_identical_across_processes(tmp_path):
     _run_baseline(out_a)
     _run_baseline(out_b)
 
-    runs_a = sorted(out_a.rglob("run_*.json"))
-    runs_b = sorted(out_b.rglob("run_*.json"))
+    runs_a = _run_data(out_a)
+    runs_b = _run_data(out_b)
 
     rels_a = [p.relative_to(out_a).as_posix() for p in runs_a]
     rels_b = [p.relative_to(out_b).as_posix() for p in runs_b]
 
-    assert rels_a, "no run JSONs produced -- check --out-root wiring in main.py"
+    assert rels_a, "no run data produced -- check --out-root wiring in main.py"
     assert rels_a == rels_b, f"run-file set differs across processes: {rels_a} vs {rels_b}"
 
     mismatched = [
@@ -88,7 +93,7 @@ def test_parallel_baseline_matches_sequential_byte_for_byte(tmp_path):
     _run_baseline(out_seq, workers=1, replications=2)
     _run_baseline(out_par, workers=4, replications=2)
 
-    patterns = ("run_*.json", "raw_*.json", "summary.csv")
+    patterns = ("runs.csv", "raw_*.json.gz", "summary.csv")
     for pattern in patterns:
         seq_files = sorted(out_seq.rglob(pattern))
         par_files = sorted(out_par.rglob(pattern))
@@ -124,17 +129,13 @@ def test_generation_floor_is_policy_invariant(tmp_path):
     out_root = tmp_path / "run"
     _run_baseline(out_root)
 
-    run_files = sorted(out_root.rglob("run_*.json"))
-    assert len(run_files) == 6, (
-        f"expected 6 policy x strategy run JSONs, got {len(run_files)}: "
-        f"{[p.relative_to(out_root).as_posix() for p in run_files]}"
-    )
+    records = read_run_table(out_root / "Baseline" / "runs.csv")
+    assert len(records) == 6, f"expected 6 policy x strategy runs, got {len(records)}"
 
     floors = {}
-    for run_file in run_files:
-        record = json.loads(run_file.read_text())
+    for record in records:
         combo = f"{record['inventory_policy']}__{record['stock_strategy']}"
-        floor = record["kpis"]["bullwhip"]["generation_floor_cv2"]
+        floor = record["kpis"]["bullwhip.generation_floor_cv2"]
         assert floor is not None and floor >= 0.0, f"{combo}: floor is {floor!r}"
         floors[combo] = floor
 
@@ -157,11 +158,13 @@ def test_availability_is_policy_invariant(tmp_path):
     _run_baseline(out_root)
 
     availability_by_combo = {}
-    for run_file in sorted(out_root.rglob("run_*.json")):
-        record = json.loads(run_file.read_text())
+    for record in read_run_table(out_root / "Baseline" / "runs.csv"):
         combo = f"{record['inventory_policy']}__{record['stock_strategy']}"
-        availability_by_combo[combo] = record["kpis"]["availability"]
+        availability_by_combo[combo] = {
+            key: value for key, value in record["kpis"].items() if key.startswith("availability.")
+        }
     assert len(availability_by_combo) == 6
+    assert all(availability_by_combo.values())
 
     reference_combo, reference = next(iter(availability_by_combo.items()))
     for combo, availability in availability_by_combo.items():

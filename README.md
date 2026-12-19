@@ -89,7 +89,7 @@ python main.py --mode baseline --scenario Baseline --replications 50 --workers 4
 
 ### Output
 
-Baseline mode writes to `outputs/baseline/{scenario}/`. Each `{policy}__{strategy}/` subdirectory holds `run_NNN.json` (per-replication KPIs), `raw_NNN.json` (monitor history) and `summary.csv` (per-combination means and confidence intervals). The scenario directory also gets cross-combination results: `paired_comparison.csv`, `stochastic_dominance.csv`, `pareto_frontier.*` and comparison figures as PDF. Grid mode saves MFA visualizations (Plotly HTML) to `plots/`.
+Baseline mode writes to `outputs/baseline/{scenario}/`. `runs.csv` has one row of KPIs per replication, and `manifest.json` records the commit, input file hashes, seeds and settings. The manifest is written after the run data, so a scenario directory without one holds an unfinished run. Each `{policy}__{strategy}/` subdirectory holds `summary.csv` (per-combination means and confidence intervals) and `raw_NNN.json.gz` (monitor history) for the first 5 replications; `--raw-replications N` changes that number. A new run replaces the scenario's earlier results, raw files included. The scenario directory also gets cross-combination results: `paired_comparison.csv`, `stochastic_dominance.csv`, `pareto_frontier.*` and comparison figures as PDF. Grid mode saves MFA visualizations (Plotly HTML) to `plots/`.
 
 ## Project structure
 

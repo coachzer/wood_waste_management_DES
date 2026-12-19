@@ -1,12 +1,14 @@
 """Tests for wiring the bullwhip namespace into the paired comparison (issue 07).
 
 Drives the public ``build_paired_report`` seam against a tmp directory of
-written ``run_*.json`` files, so the real loader -> flatten -> paired-t ->
+written ``runs.csv`` files, so the real loader -> flatten -> paired-t ->
 Holm path is exercised end to end. The bullwhip KPIs live nested under
 ``kpis["bullwhip"]``; issue 07 lifts them to top-level ``bullwhip.{key}``
 metrics that ride the existing all-combo-pairs machinery (no PUSH-vs-PULL
 filter), generic over the namespace like issue 06.
 """
+
+import pytest
 
 from analysis.paired_comparison import build_paired_report
 
@@ -159,22 +161,11 @@ def test_service_by_product_namespace_is_lifted_into_metrics(tmp_path, write_run
     assert mdf["n_pairs"] == 2
 
 
-def test_unregistered_nested_kpi_dict_is_not_flattened_into_metrics(tmp_path, write_run):
-    # Only the registered generic namespaces are lifted; an arbitrary nested
-    # dict must not explode into per-key metrics.
-    for seed in (0, 1):
-        kpis = {
-            "unregistered_nested_dict": {"some_key": 90.0},
-            "bullwhip": {"collector_stage": 1.0},
-        }
-        write_run(tmp_path, "push", "on_demand", seed, kpis)
-        write_run(tmp_path, "pull", "on_demand", seed, kpis)
-
-    rows = build_paired_report(tmp_path)
-
-    assert all(not r["metric"].startswith("unregistered_nested_dict") for r in rows)
-    # The bullwhip lift still happened on the same runs.
-    assert any(r["metric"] == "bullwhip.collector_stage" for r in rows)
+def test_unregistered_nested_kpi_dict_fails_loudly(tmp_path, write_run):
+    # Only the registered generic namespaces are lifted. Any other nested dict has
+    # no column in runs.csv, so saving it must fail instead of dropping the KPI.
+    with pytest.raises(TypeError, match="unregistered_nested_dict"):
+        write_run(tmp_path, "push", "on_demand", 0, {"unregistered_nested_dict": {"some_key": 90.0}})
 
 
 def test_constant_paired_difference_hits_zero_variance_branch(tmp_path, write_run):
