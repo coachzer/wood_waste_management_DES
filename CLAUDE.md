@@ -24,7 +24,7 @@ Outputs: `outputs/baseline/{scenario}/{policy}__{strategy}/`. Seeds are CRN: rep
 
 ## Done means
 
-`.venv/bin/python -m pytest --run-slow` passes (slow tests include determinism). Run it in the background.
+`.venv/bin/python -m pytest -n auto --run-slow` passes (slow tests include determinism; `-n auto` needs `requirements-dev.txt`). Run it in the background.
 
 ## Agent skills
 

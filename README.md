@@ -153,7 +153,7 @@ utils/
 - Matplotlib >= 3.7.0
 - pytest >= 7.0.0 (tests only)
 
-Install with `pip install -r requirements.txt`.
+Install with `pip install -r requirements.txt`. For development, install `requirements-dev.txt` instead: it adds `pytest-xdist` (parallel tests) and `ruff` (linter).
 
 ## Units and conventions
 
